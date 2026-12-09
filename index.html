@@ -2083,7 +2083,19 @@ window.DECK={"sections": [{"name": "大綱", "from": 1, "to": 1, "short": "大�
       target.appendChild(chip); chip.classList.remove('sel'); sel = null; progress();
     }
     function drag(chip) {
-      let sx = 0, sy = 0, moving = false, ghost = null;
+      let sx = 0, sy = 0, moving = false, ghost = null, lastX = 0, lastY = 0, raf = 0;
+      // 拖到互動視窗上下邊緣時自動捲動（手機橫放時欄位常在畫面外，要邊拖邊捲才放得進去）
+      const body = () => chip.closest('.dlg-body');
+      const mark = () => { $$('.sv-bin').forEach(b => b.classList.remove('over')); const bin = document.elementsFromPoint(lastX, lastY).find(x => x.classList && x.classList.contains('sv-bin')); bin && bin.classList.add('over'); };
+      const auto = () => {
+        raf = 0; if (!moving) return;
+        const b = body(); if (!b) return;
+        if (document.querySelector('.sv-bin.over')) { raf = requestAnimationFrame(auto); return; }   // 已經停在欄位上：不要捲，免得欄位從手指下跑掉
+        const r = b.getBoundingClientRect(), edge = Math.min(52, r.height / 5);
+        const d = lastY > r.bottom - edge ? (lastY - (r.bottom - edge)) / edge : lastY < r.top + edge ? -((r.top + edge) - lastY) / edge : 0;
+        if (d) { const before = b.scrollTop; b.scrollTop += Math.round(d * 16); if (b.scrollTop !== before) mark(); }
+        raf = requestAnimationFrame(auto);
+      };
       chip.addEventListener('pointerdown', e => { if (revealed) return; sx = e.clientX; sy = e.clientY; moving = false; chip.setPointerCapture(e.pointerId); });
       chip.addEventListener('pointermove', e => {
         if (revealed || !chip.hasPointerCapture(e.pointerId)) return;
@@ -2092,9 +2104,8 @@ window.DECK={"sections": [{"name": "大綱", "from": 1, "to": 1, "short": "大�
         }
         if (moving) {
           ghost.style.left = (e.clientX - ghost.offsetWidth / 2) + 'px'; ghost.style.top = (e.clientY - ghost.offsetHeight / 2) + 'px';
-          $$('.sv-bin').forEach(b => b.classList.remove('over'));
-          const bin = document.elementsFromPoint(e.clientX, e.clientY).find(x => x.classList && x.classList.contains('sv-bin'));
-          bin && bin.classList.add('over');
+          lastX = e.clientX; lastY = e.clientY; mark();
+          if (!raf) raf = requestAnimationFrame(auto);
         }
       });
       const end = e => {
